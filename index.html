@@ -1,0 +1,2133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GastoWise — Controla tus gastos diarios, mensuales y anuales</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+      color: #0f172a;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    /* Soft subtle card elevation matching the mockups */
+    .gw-card {
+      background-color: #ffffff;
+      border-radius: 22px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03), 0 12px 32px -16px rgba(15, 23, 42, 0.08);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .gw-card-mint {
+      border: 1.5px solid #a7dfc9;
+    }
+    .gw-card-mint-hover:hover {
+      border-color: #10b981;
+      transform: translateY(-3px);
+      box-shadow: 0 6px 14px rgba(16, 185, 129, 0.08), 0 18px 36px -14px rgba(16, 185, 129, 0.16);
+    }
+    .gw-card-blue {
+      border: 1.5px solid #bfd2fd;
+    }
+    .gw-card-blue-hover:hover {
+      border-color: #3b82f6;
+      transform: translateY(-3px);
+      box-shadow: 0 6px 14px rgba(37, 99, 235, 0.08), 0 18px 36px -14px rgba(37, 99, 235, 0.16);
+    }
+
+    .gw-panel {
+      background-color: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 20px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03), 0 10px 28px -16px rgba(15, 23, 42, 0.07);
+    }
+
+    /* Pastel category pills matching mockup 2 */
+    .cat-pill {
+      border-radius: 12px;
+      border-width: 1.5px;
+      border-style: solid;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    }
+    .cat-pill:hover {
+      transform: translateY(-1px);
+      filter: brightness(0.98);
+    }
+    .cat-pill.selected {
+      box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--pill-ring), 0 6px 16px -6px rgba(15, 23, 42, 0.18);
+      transform: translateY(-1px);
+    }
+
+    /* Smooth view transitions */
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-view {
+      animation: fadeSlideIn 0.24s ease-out;
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .animate-pop {
+      animation: popIn 0.16s ease-out;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Floating hover tooltip */
+    #floating-tooltip {
+      position: fixed;
+      z-index: 95;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.14s ease, transform 0.14s ease;
+    }
+    #floating-tooltip.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Calendar cells */
+    .cal-day-cell {
+      transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .cal-day-cell:hover {
+      background-color: #f0f7ff;
+      box-shadow: inset 0 0 0 1.5px #3b82f6;
+      z-index: 2;
+    }
+
+    /* Annual white calendar tiles */
+    .annual-month-tile {
+      background-color: #f8fafc;
+      border: 1px solid #e2e8f0;
+      color: #0f172a;
+      transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .annual-month-tile:hover {
+      background-color: #ffffff;
+      border-color: #2563eb;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 18px -8px rgba(37, 99, 235, 0.22);
+    }
+    .annual-month-tile.has-data {
+      background-color: #ffffff;
+    }
+    .annual-month-tile.is-peak {
+      border-color: #10b981;
+      background-color: #f0fdf9;
+    }
+
+    /* Native date input overlay for mockup-2 date field */
+    .date-overlay-input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body class="text-slate-900">
+
+  <!-- Top Header Bar (matches all 3 mockups) -->
+  <header class="sticky top-0 z-40 bg-white/90 backdrop-blur border-b border-slate-200/80">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Left: Brand + Contextual Back link (hidden on Home for pure mockup-1 cleanliness) -->
+      <div id="header-left" class="flex items-center gap-3 sm:gap-4 min-w-0">
+        <button type="button" onclick="navigateTo('inicio')" class="flex items-center gap-2 shrink-0 cursor-pointer group">
+          <!-- Small GastoWise Wallet Logo -->
+          <svg class="w-7 h-7" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="gwGradSm" x1="4" y1="6" x2="36" y2="34" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#2563eb" />
+                <stop offset="100%" stop-color="#10b981" />
+              </linearGradient>
+            </defs>
+            <path d="M8 14L29 6.5C30.8 5.8 32.8 7.1 32.8 9V12" stroke="#2563eb" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <rect x="5" y="12" width="30" height="21" rx="5" stroke="url(#gwGradSm)" stroke-width="2.8" fill="#ffffff"/>
+            <path d="M12.5 27L18 21.5L22 24.5L27.5 18.5" stroke="#10b981" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M23.5 18.5H27.5V22.5" stroke="#10b981" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="font-bold text-lg tracking-tight text-slate-900">GastoWise</span>
+        </button>
+
+        <button
+          id="header-back-btn"
+          type="button"
+          onclick="handleHeaderBack()"
+          class="hidden items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap pl-1"
+        >
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+          <span id="header-back-label">Volver al Inicio</span>
+        </button>
+      </div>
+
+      <!-- Right: Notification bell, Gear settings, Profile initials -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 relative">
+        <!-- Currency pill (subtle) -->
+        <button
+          id="currency-btn"
+          type="button"
+          onclick="toggleCurrency()"
+          title="Cambiar moneda (S/ o $)"
+          class="px-2.5 py-1 rounded-full border border-slate-200 bg-slate-50 hover:border-emerald-400 text-xs font-semibold tabular-nums text-slate-700 transition-colors cursor-pointer"
+        >
+          S/
+        </button>
+
+        <!-- Bell -->
+        <button
+          id="bell-btn"
+          type="button"
+          onclick="togglePopover('bell-popover', event)"
+          title="Resumen rápido"
+          aria-label="Resumen rápido"
+          class="relative w-9 h-9 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+        >
+          <svg class="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+          </svg>
+          <span id="bell-dot" class="hidden absolute top-2 right-2 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
+        </button>
+
+        <!-- Gear / Settings -->
+        <button
+          id="gear-btn"
+          type="button"
+          onclick="togglePopover('data-menu', event)"
+          title="Configuración y datos"
+          aria-label="Configuración y datos"
+          class="w-9 h-9 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+        >
+          <svg class="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+
+        <!-- Avatar initials -->
+        <button
+          id="avatar-btn"
+          type="button"
+          onclick="openProfileModal()"
+          title="Cambiar iniciales"
+          class="w-9 h-9 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold flex items-center justify-center transition-colors cursor-pointer select-none"
+        >
+          JD
+        </button>
+
+        <!-- Bell Quick Summary Popover -->
+        <div
+          id="bell-popover"
+          class="header-popover hidden absolute right-0 top-12 w-72 rounded-2xl bg-white border border-slate-200 shadow-xl p-4 z-50 animate-pop text-xs"
+        >
+          <div class="font-semibold text-slate-900 mb-2">Resumen rápido</div>
+          <div class="space-y-2 text-slate-600" id="bell-summary-body"></div>
+          <div id="bell-demo-action" class="hidden mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+            <span class="text-[11px] text-slate-500">Datos de ejemplo activos</span>
+            <button type="button" onclick="closeAllPopovers(); askClearAll();" class="text-[11px] font-semibold text-rose-600 hover:underline cursor-pointer">
+              Empezar en cero
+            </button>
+          </div>
+        </div>
+
+        <!-- Settings / Data Dropdown -->
+        <div
+          id="data-menu"
+          class="header-popover hidden absolute right-0 top-12 w-56 rounded-2xl bg-white border border-slate-200 shadow-xl py-1.5 z-50 animate-pop"
+        >
+          <button type="button" onclick="toggleCurrency(); closeAllPopovers();" class="w-full px-3.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center justify-between cursor-pointer">
+            <span>Cambiar moneda</span>
+            <span id="menu-currency-badge" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-900 font-semibold tabular-nums">S/</span>
+          </button>
+          <button type="button" onclick="exportCSV(); closeAllPopovers();" class="w-full px-3.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer">
+            <svg class="w-4 h-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Exportar a CSV (Excel)</span>
+          </button>
+          <button type="button" onclick="restoreDemoData(); closeAllPopovers();" class="w-full px-3.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer">
+            <svg class="w-4 h-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+            <span>Cargar datos de ejemplo</span>
+          </button>
+          <div class="my-1 border-t border-slate-100"></div>
+          <button type="button" onclick="askClearAll(); closeAllPopovers();" class="w-full px-3.5 py-2 text-left text-xs font-medium text-rose-600 hover:bg-rose-50 flex items-center gap-2.5 cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+            <span>Borrar todos los gastos</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 pb-16">
+
+    <!-- ===================== VIEW 1: INICIO (Mockup 1) ===================== -->
+    <section id="view-inicio" class="animate-view pt-10 sm:pt-16 pb-8">
+      <!-- Hero Brand -->
+      <div class="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
+        <div class="inline-flex items-center justify-center gap-3.5 sm:gap-4">
+          <!-- Large GastoWise Wallet Logo -->
+          <svg class="w-12 h-12 sm:w-14 sm:h-14 shrink-0" viewBox="0 0 56 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="gwGradLg" x1="6" y1="10" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#2563eb" />
+                <stop offset="55%" stop-color="#0ea5e9" />
+                <stop offset="100%" stop-color="#10b981" />
+              </linearGradient>
+            </defs>
+            <path d="M11 19L39 8.5C41.8 7.5 45 9.5 45 12.6V17" stroke="#2563eb" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <rect x="6" y="17" width="44" height="31" rx="7" stroke="url(#gwGradLg)" stroke-width="3.6" fill="#ffffff"/>
+            <path d="M17.5 39L25.5 30.5L31 35L39 26" stroke="#10b981" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M33 26H39V32" stroke="#10b981" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <h1 class="text-4xl sm:text-5xl font-bold tracking-tight text-slate-900">GastoWise</h1>
+        </div>
+        <p class="text-base sm:text-lg text-slate-500 mt-3">
+          Controla tus gastos diarios, mensuales y anuales de forma simple
+        </p>
+      </div>
+
+      <!-- Two Main Blocks -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
+        <!-- Block 1: Registrar gastos -->
+        <div
+          onclick="navigateTo('registrar')"
+          role="button"
+          tabindex="0"
+          onkeydown="if(event.key==='Enter'||event.key===' ')navigateTo('registrar')"
+          class="gw-card gw-card-mint gw-card-mint-hover p-8 sm:p-10 text-center flex flex-col items-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-400"
+        >
+          <!-- Illustration matching mockup 1 -->
+          <div class="w-40 h-36 mb-4 flex items-center justify-center">
+            <svg viewBox="0 0 180 150" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="90" cy="76" r="56" fill="#e6f7ef"/>
+              <!-- Floating food badge (left) -->
+              <rect x="17" y="66" width="26" height="26" rx="7" fill="#ffedd5"/>
+              <path d="M25.5 73V80M28 73V80M26.75 79V85M33.5 73C32.1 73 31.5 74.5 31.5 77V79H33.5V85" stroke="#ea580c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <!-- Floating shirt badge (top right) -->
+              <rect x="115" y="21" width="26" height="26" rx="7" fill="#fce7f3"/>
+              <path d="M123.5 29L126 27.5C126.8 28.6 129.2 28.6 130 27.5L132.5 29L134.5 32.5L131.5 33.8V41H124.5V33.8L121.5 32.5L123.5 29Z" fill="#ec4899"/>
+              <!-- Floating car badge (right) -->
+              <rect x="137" y="57" width="25" height="25" rx="7" fill="#dbeafe"/>
+              <path d="M144 71L145.6 66.5H153.4L155 71M143.5 71H155.5V75.5H143.5V71Z" stroke="#2563eb" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="146" cy="74" r="1" fill="#2563eb"/>
+              <circle cx="153" cy="74" r="1" fill="#2563eb"/>
+              <!-- Floating ticket badge (bottom right) -->
+              <rect x="129" y="92" width="26" height="22" rx="6" fill="#ede9fe"/>
+              <rect x="134" y="97.5" width="16" height="11" rx="2.5" fill="#8b5cf6"/>
+              <circle cx="134" cy="103" r="1.8" fill="#ede9fe"/>
+              <circle cx="150" cy="103" r="1.8" fill="#ede9fe"/>
+              <line x1="140" y1="100" x2="140" y2="106" stroke="#ede9fe" stroke-width="1.4" stroke-dasharray="2 1.5"/>
+
+              <!-- Notepad -->
+              <rect x="57" y="38" width="58" height="74" rx="7" fill="#f0fdf4" stroke="#059669" stroke-width="2.5"/>
+              <!-- Spiral rings -->
+              <rect x="52" y="50" width="9" height="4" rx="2" fill="#059669"/>
+              <rect x="52" y="63" width="9" height="4" rx="2" fill="#059669"/>
+              <rect x="52" y="76" width="9" height="4" rx="2" fill="#059669"/>
+              <rect x="52" y="89" width="9" height="4" rx="2" fill="#059669"/>
+              <!-- Lines on notepad -->
+              <rect x="69" y="52" width="28" height="4" rx="2" fill="#a7f3d0"/>
+              <rect x="69" y="64" width="34" height="4" rx="2" fill="#a7f3d0"/>
+              <rect x="69" y="76" width="24" height="4" rx="2" fill="#a7f3d0"/>
+              <rect x="69" y="88" width="30" height="4" rx="2" fill="#a7f3d0"/>
+
+              <!-- Pen -->
+              <g transform="rotate(40 105 78)">
+                <rect x="99" y="47" width="13" height="48" rx="4" fill="#34d399" stroke="#047857" stroke-width="2.3"/>
+                <path d="M99 95L105.5 107L112 95Z" fill="#d1fae5" stroke="#047857" stroke-width="2.2" stroke-linejoin="round"/>
+                <line x1="99" y1="59" x2="112" y2="59" stroke="#047857" stroke-width="2.2"/>
+              </g>
+
+              <!-- Green + Badge -->
+              <circle cx="111" cy="110" r="14" fill="#059669" stroke="#ffffff" stroke-width="2.5"/>
+              <path d="M111 104V116M105 110H117" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round"/>
+            </svg>
+          </div>
+
+          <h2 class="text-2xl font-bold text-slate-900">Registrar gastos</h2>
+          <p class="text-sm text-slate-500 mt-2 max-w-[260px] leading-relaxed">
+            Añade tus compras, comidas, salidas, ropa y transporte al instante
+          </p>
+
+          <div class="flex items-center justify-center gap-3 mt-6">
+            <button
+              type="button"
+              onclick="event.stopPropagation(); navigateTo('registrar');"
+              class="px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-700 transition-colors cursor-pointer"
+            >
+              Entrar
+            </button>
+            <button
+              type="button"
+              onclick="event.stopPropagation(); navigateTo('registrar', true);"
+              class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+              <span>Nuevo gasto</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Block 2: Ver gastos -->
+        <div
+          onclick="navigateTo('ver')"
+          role="button"
+          tabindex="0"
+          onkeydown="if(event.key==='Enter'||event.key===' ')navigateTo('ver')"
+          class="gw-card gw-card-blue gw-card-blue-hover p-8 sm:p-10 text-center flex flex-col items-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-400"
+        >
+          <!-- Illustration matching mockup 1 -->
+          <div class="w-40 h-36 mb-4 flex items-center justify-center">
+            <svg viewBox="0 0 180 150" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="90" cy="76" r="56" fill="#e8efff"/>
+              <!-- Calendar body -->
+              <rect x="44" y="38" width="76" height="66" rx="10" fill="#ffffff" stroke="#1e40af" stroke-width="2.6"/>
+              <path d="M44 48C44 42.477 48.477 38 54 38H110C115.523 38 120 42.477 120 48V56H44V48Z" fill="#3b82f6" stroke="#1e40af" stroke-width="2.6"/>
+              <!-- Rings -->
+              <rect x="61" y="30" width="6" height="14" rx="3" fill="#dbeafe" stroke="#1e40af" stroke-width="2.2"/>
+              <rect x="97" y="30" width="6" height="14" rx="3" fill="#dbeafe" stroke="#1e40af" stroke-width="2.2"/>
+              <!-- Calendar squares -->
+              <rect x="55" y="66" width="10" height="9" rx="2" fill="#cbd5e1"/>
+              <rect x="70" y="66" width="10" height="9" rx="2" fill="#93c5fd"/>
+              <rect x="85" y="66" width="10" height="9" rx="2" fill="#cbd5e1"/>
+              <rect x="100" y="66" width="10" height="9" rx="2" fill="#cbd5e1"/>
+              <rect x="55" y="81" width="10" height="9" rx="2" fill="#cbd5e1"/>
+              <rect x="70" y="81" width="10" height="9" rx="2" fill="#2563eb"/>
+              <rect x="85" y="81" width="10" height="9" rx="2" fill="#cbd5e1"/>
+              <!-- Bars overlapping bottom right -->
+              <rect x="85" y="96" width="11" height="22" rx="2" fill="#10b981" stroke="#1e3a8a" stroke-width="2.1"/>
+              <rect x="100" y="86" width="11" height="32" rx="2" fill="#2563eb" stroke="#1e3a8a" stroke-width="2.1"/>
+              <rect x="115" y="79" width="11" height="39" rx="2" fill="#10b981" stroke="#1e3a8a" stroke-width="2.1"/>
+              <rect x="130" y="69" width="11" height="49" rx="2" fill="#2563eb" stroke="#1e3a8a" stroke-width="2.1"/>
+              <!-- Trend arrow -->
+              <path d="M84 85L104 70L117 77L140 56" stroke="#1e3a8a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M131 56H140V65" stroke="#1e3a8a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+              <!-- Baseline -->
+              <line x1="78" y1="118" x2="147" y2="118" stroke="#1e3a8a" stroke-width="2.5" stroke-linecap="round"/>
+            </svg>
+          </div>
+
+          <h2 class="text-2xl font-bold text-slate-900">Ver gastos</h2>
+          <p class="text-sm text-slate-500 mt-2 max-w-[260px] leading-relaxed">
+            Revisa tu resumen diario, calendario mensual y gráfico anual
+          </p>
+
+          <div class="flex items-center justify-center gap-3 mt-6">
+            <button
+              type="button"
+              onclick="event.stopPropagation(); navigateTo('ver');"
+              class="px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-700 transition-colors cursor-pointer"
+            >
+              Ver reportes
+            </button>
+            <button
+              type="button"
+              onclick="event.stopPropagation(); navigateTo('ver');"
+              class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>
+              <span>Explorar</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subtle demo notice pill under the two cards -->
+      <div id="inicio-demo-note" class="hidden mt-8 text-center">
+        <span class="inline-flex flex-wrap items-center justify-center gap-2 px-4 py-2 rounded-full bg-white border border-slate-200 text-xs text-slate-500 shadow-sm">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span>Cargado con datos de ejemplo para probar los calendarios.</span>
+          <button type="button" onclick="askClearAll()" class="font-semibold text-slate-800 hover:text-rose-600 underline underline-offset-2 cursor-pointer">Empezar en cero</button>
+        </span>
+      </div>
+    </section>
+
+    <!-- ===================== VIEW 2: REGISTRAR GASTOS (Mockup 2 + Live Daily List) ===================== -->
+    <section id="view-registrar" class="hidden animate-view pt-8 sm:pt-12">
+      <div class="max-w-md mx-auto">
+        <!-- Centered Form Card (matches mockup 2 closely!) -->
+        <form id="expense-form" novalidate class="gw-panel p-6 sm:p-7 space-y-4">
+          <h1 class="text-2xl font-bold tracking-tight text-slate-900">Registrar gastos</h1>
+
+          <!-- Monto -->
+          <div>
+            <div class="flex items-center rounded-xl border border-slate-300 bg-white focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/15 px-3.5 py-2.5 transition-all">
+              <span id="form-currency-prefix" class="text-sm font-semibold text-slate-400 mr-2 select-none">S/</span>
+              <input
+                id="input-amount"
+                type="number"
+                inputmode="decimal"
+                step="0.01"
+                min="0.01"
+                placeholder="Monto ($ / S/.)"
+                class="w-full bg-transparent text-base font-medium tabular-nums text-slate-900 placeholder:text-slate-400 outline-none"
+              />
+            </div>
+            <!-- Quick chips from model 1 -->
+            <div class="flex items-center gap-1.5 mt-2 flex-wrap">
+              <span class="text-[11px] text-slate-400 mr-0.5">Rápido:</span>
+              <button type="button" onclick="setQuickAmount(10)" class="px-2 py-0.5 rounded-lg text-[11px] font-medium tabular-nums border border-slate-200 bg-slate-50 hover:border-emerald-400 text-slate-600 cursor-pointer">10</button>
+              <button type="button" onclick="setQuickAmount(25)" class="px-2 py-0.5 rounded-lg text-[11px] font-medium tabular-nums border border-slate-200 bg-slate-50 hover:border-emerald-400 text-slate-600 cursor-pointer">25</button>
+              <button type="button" onclick="setQuickAmount(50)" class="px-2 py-0.5 rounded-lg text-[11px] font-medium tabular-nums border border-slate-200 bg-slate-50 hover:border-emerald-400 text-slate-600 cursor-pointer">50</button>
+              <button type="button" onclick="setQuickAmount(100)" class="px-2 py-0.5 rounded-lg text-[11px] font-medium tabular-nums border border-slate-200 bg-slate-50 hover:border-emerald-400 text-slate-600 cursor-pointer">100</button>
+              <button type="button" onclick="setQuickAmount(200)" class="px-2 py-0.5 rounded-lg text-[11px] font-medium tabular-nums border border-slate-200 bg-slate-50 hover:border-emerald-400 text-slate-600 cursor-pointer">200</button>
+            </div>
+          </div>
+
+          <!-- Descripción -->
+          <div>
+            <input
+              id="input-desc"
+              type="text"
+              maxlength="80"
+              placeholder="Descripción"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 transition-all"
+            />
+          </div>
+
+          <!-- Fecha (styled identically to mockup 2 with automatic green pill) -->
+          <div onclick="openDatePicker()" class="relative flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:border-slate-400 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/15 transition-all cursor-pointer">
+            <span id="form-date-display" class="text-sm font-medium tabular-nums text-slate-800">27/12/2026</span>
+            <div class="flex items-center gap-2 shrink-0">
+              <span id="form-date-badge" class="px-2.5 py-0.5 rounded-lg bg-emerald-100 text-emerald-700 text-[11px] font-semibold">
+                Hoy · Automática
+              </span>
+              <svg class="w-4 h-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="17" rx="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+              </svg>
+            </div>
+            <input id="input-date" type="date" aria-label="Elegir fecha" class="date-overlay-input" />
+          </div>
+
+          <!-- Optional note (collapsed cleanly to preserve mockup-2 simplicity) -->
+          <div>
+            <button id="toggle-note-btn" type="button" onclick="toggleNoteField()" class="text-xs font-medium text-slate-400 hover:text-slate-600 transition-colors cursor-pointer">
+              + Agregar nota opcional
+            </button>
+            <input
+              id="input-note"
+              type="text"
+              maxlength="140"
+              placeholder="Ej. Pagado con Yape, tienda del centro..."
+              class="hidden mt-2 w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:border-emerald-500 transition-all"
+            />
+          </div>
+
+          <!-- Pastel Category Pills (2-column grid matching mockup 2) -->
+          <div id="category-grid" class="grid grid-cols-2 gap-2.5 pt-1"></div>
+
+          <!-- Validation Error -->
+          <div id="form-error" class="hidden px-3.5 py-2 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700"></div>
+
+          <!-- Submit Button -->
+          <button
+            type="submit"
+            class="w-full mt-2 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-sm font-semibold shadow-sm transition-all cursor-pointer"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M12 8v8M8 12h8"></path>
+            </svg>
+            <span>Guardar Gasto</span>
+          </button>
+        </form>
+
+        <!-- Compact Live Summary under the form (from model 1!) -->
+        <div class="gw-panel mt-5 p-5">
+          <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+            <div>
+              <h2 id="aside-date-title" class="text-sm font-semibold text-slate-900">Registrados hoy</h2>
+              <p id="aside-date-subtitle" class="text-xs text-slate-500 mt-0.5 capitalize"></p>
+            </div>
+            <div class="text-right">
+              <div class="text-[11px] text-slate-400">Total del día</div>
+              <div id="aside-day-total" class="text-base font-bold tabular-nums text-slate-900">S/ 0.00</div>
+            </div>
+          </div>
+
+          <div id="aside-expense-list" class="divide-y divide-slate-100"></div>
+
+          <div class="pt-3 mt-1 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span id="aside-month-summary" class="text-slate-500 tabular-nums"></span>
+            <button type="button" onclick="openSelectedDateInDiario()" class="font-semibold text-emerald-600 hover:underline cursor-pointer">
+              Ver en Diario →
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== VIEW 3: VER GASTOS HUB (Mockup 3) ===================== -->
+    <section id="view-ver" class="hidden animate-view pt-10 sm:pt-16 pb-8">
+      <div class="text-center max-w-xl mx-auto mb-10 sm:mb-12">
+        <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900">Ver gastos</h1>
+        <p class="text-base text-slate-500 mt-2">Elige cómo quieres revisar tus gastos</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
+        <!-- Card 1: Diario -->
+        <div
+          onclick="navigateTo('diario')"
+          role="button"
+          tabindex="0"
+          onkeydown="if(event.key==='Enter'||event.key===' ')navigateTo('diario')"
+          class="gw-card gw-card-mint gw-card-mint-hover p-8 text-center flex flex-col items-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-400"
+        >
+          <div class="w-36 h-32 mb-4 flex items-center justify-center">
+            <svg viewBox="0 0 160 140" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="80" cy="70" r="50" fill="#e6f7ef"/>
+              <!-- Mini floating badges -->
+              <rect x="13" y="61" width="24" height="24" rx="6" fill="#d1fae5"/>
+              <path d="M21 68V74M23.5 68V74M22.25 73V79M28.5 68C27.2 68 26.8 69.5 26.8 71.5V73.5H28.5V79" stroke="#059669" stroke-width="1.6" stroke-linecap="round"/>
+              <rect x="122" y="45" width="24" height="24" rx="6" fill="#d1fae5"/>
+              <path d="M128.5 58L130 54H138L139.5 58M128 58H140V62H128V58Z" stroke="#047857" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="121" y="77" width="25" height="20" rx="5" fill="#ede9fe"/>
+              <rect x="126" y="82" width="15" height="10" rx="2" fill="#9333ea"/>
+              <circle cx="126" cy="87" r="1.5" fill="#ede9fe"/>
+              <circle cx="141" cy="87" r="1.5" fill="#ede9fe"/>
+
+              <!-- Clipboard receipt -->
+              <path d="M51 34H109V108L102 103L95 108L87.5 103L80 108L72.5 103L65 108L58 103L51 108V34Z" fill="#ffffff" stroke="#059669" stroke-width="2.5" stroke-linejoin="round"/>
+              <rect x="65" y="27" width="30" height="12" rx="4" fill="#d1fae5" stroke="#059669" stroke-width="2.2"/>
+              <circle cx="80" cy="33" r="2" fill="#059669"/>
+              <!-- Lines -->
+              <rect x="61" y="52" width="22" height="4" rx="2" fill="#94a3b8" opacity="0.6"/>
+              <rect x="92" y="52" width="7" height="4" rx="2" fill="#6ee7b7"/>
+              <rect x="61" y="65" width="24" height="4" rx="2" fill="#94a3b8" opacity="0.6"/>
+              <rect x="92" y="65" width="7" height="4" rx="2" fill="#6ee7b7"/>
+              <rect x="61" y="78" width="18" height="4" rx="2" fill="#94a3b8" opacity="0.6"/>
+              <rect x="92" y="78" width="7" height="4" rx="2" fill="#6ee7b7"/>
+              <rect x="61" y="91" width="28" height="4" rx="2" fill="#059669" opacity="0.8"/>
+            </svg>
+          </div>
+          <h2 class="text-xl font-bold text-slate-900">Diario</h2>
+          <p class="text-sm text-slate-500 mt-1.5 mb-6 max-w-[200px]">
+            Revisa los gastos que registraste hoy
+          </p>
+          <span class="mt-auto inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition-colors">
+            <span>Abrir</span>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>
+          </span>
+        </div>
+
+        <!-- Card 2: Mensual -->
+        <div
+          onclick="navigateTo('mensual')"
+          role="button"
+          tabindex="0"
+          onkeydown="if(event.key==='Enter'||event.key===' ')navigateTo('mensual')"
+          class="gw-card gw-card-blue gw-card-blue-hover p-8 text-center flex flex-col items-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-400"
+        >
+          <div class="w-36 h-32 mb-4 flex items-center justify-center">
+            <svg viewBox="0 0 160 140" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="80" cy="70" r="50" fill="#e8efff"/>
+              <!-- Side tooltip bubbles -->
+              <rect x="11" y="54" width="28" height="20" rx="5" fill="#ede9fe" stroke="#8b5cf6" stroke-width="1.6"/>
+              <path d="M39 62L44 65L39 68Z" fill="#8b5cf6"/>
+              <rect x="121" y="47" width="27" height="19" rx="5" fill="#ecfeff" stroke="#06b6d4" stroke-width="1.6"/>
+              <path d="M121 55L116 58L121 61Z" fill="#06b6d4"/>
+
+              <!-- Calendar -->
+              <rect x="44" y="34" width="72" height="62" rx="9" fill="#ffffff" stroke="#1e40af" stroke-width="2.5"/>
+              <path d="M44 43C44 38 48 34 53 34H107C112 34 116 38 116 43V51H44V43Z" fill="#3b82f6" stroke="#1e40af" stroke-width="2.5"/>
+              <rect x="59" y="27" width="5.5" height="13" rx="2.75" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
+              <rect x="95.5" y="27" width="5.5" height="13" rx="2.75" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
+              <!-- Day cells -->
+              <rect x="53" y="60" width="10" height="9" rx="2" fill="#cbd5e1"/>
+              <rect x="67" y="60" width="10" height="9" rx="2" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+              <rect x="81" y="60" width="10" height="9" rx="2" fill="#cbd5e1"/>
+              <rect x="95" y="60" width="10" height="9" rx="2" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/>
+              <rect x="53" y="75" width="10" height="9" rx="2" fill="#cbd5e1"/>
+              <rect x="67" y="75" width="10" height="9" rx="2" fill="#cbd5e1"/>
+              <rect x="81" y="75" width="10" height="9" rx="2" fill="#cbd5e1"/>
+              <!-- Floating detail card -->
+              <rect x="92" y="84" width="44" height="22" rx="6" fill="#6366f1" stroke="#312e81" stroke-width="1.8"/>
+              <circle cx="102" cy="95" r="4" fill="#c7d2fe"/>
+              <rect x="110" y="91" width="18" height="3" rx="1.5" fill="#e0e7ff"/>
+              <rect x="110" y="97" width="13" height="3" rx="1.5" fill="#c7d2fe"/>
+            </svg>
+          </div>
+          <h2 class="text-xl font-bold text-slate-900">Mensual</h2>
+          <p class="text-sm text-slate-500 mt-1.5 mb-6 max-w-[200px]">
+            Calendario completo con tus gastos
+          </p>
+          <span class="mt-auto inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition-colors">
+            <span>Abrir</span>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>
+          </span>
+        </div>
+
+        <!-- Card 3: Anual -->
+        <div
+          onclick="navigateTo('anual')"
+          role="button"
+          tabindex="0"
+          onkeydown="if(event.key==='Enter'||event.key===' ')navigateTo('anual')"
+          class="gw-card gw-card-blue gw-card-blue-hover p-8 text-center flex flex-col items-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-400"
+        >
+          <div class="w-36 h-32 mb-4 flex items-center justify-center">
+            <svg viewBox="0 0 160 140" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="80" cy="70" r="50" fill="#e8efff"/>
+              <!-- Bars -->
+              <rect x="36" y="72" width="13" height="28" rx="2.5" fill="#3b82f6" stroke="#1e3a8a" stroke-width="2"/>
+              <rect x="54" y="58" width="13" height="42" rx="2.5" fill="#10b981" stroke="#1e3a8a" stroke-width="2"/>
+              <rect x="72" y="65" width="13" height="35" rx="2.5" fill="#3b82f6" stroke="#1e3a8a" stroke-width="2"/>
+              <rect x="90" y="47" width="13" height="53" rx="2.5" fill="#10b981" stroke="#1e3a8a" stroke-width="2"/>
+              <line x1="31" y1="100" x2="106" y2="100" stroke="#1e3a8a" stroke-width="2.2" stroke-linecap="round"/>
+              <!-- Upward arrow -->
+              <path d="M35 61L58 45L76 52L108 29" stroke="#10b981" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M99 29H108V38" stroke="#10b981" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <!-- Mini annual report sheet -->
+              <rect x="92" y="68" width="38" height="46" rx="5" fill="#ffffff" stroke="#1e40af" stroke-width="2.2"/>
+              <path d="M99 95L106 88L112 92L123 82" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <line x1="99" y1="104" x2="122" y2="104" stroke="#cbd5e1" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <h2 class="text-xl font-bold text-slate-900">Anual</h2>
+          <p class="text-sm text-slate-500 mt-1.5 mb-6 max-w-[200px]">
+            Gráfico de meses y total del año
+          </p>
+          <span class="mt-auto inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition-colors">
+            <span>Abrir</span>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== VIEW 4: DIARIO (Individual) ===================== -->
+    <section id="view-diario" class="hidden animate-view pt-7 space-y-5">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">Gastos diarios</h1>
+          <p class="text-sm text-slate-500 mt-1">Todo lo que has registrado en la sección Registrar gastos.</p>
+        </div>
+        <div class="flex items-center gap-1 p-1 rounded-xl bg-white border border-slate-200 self-start md:self-auto shadow-sm">
+          <button id="diario-mode-day" type="button" onclick="setDiarioMode('day')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer">Por día</button>
+          <button id="diario-mode-all" type="button" onclick="setDiarioMode('all')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer">Todo el historial</button>
+        </div>
+      </div>
+
+      <!-- Date Navigator & Total Bar -->
+      <div class="gw-panel p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div id="diario-date-controls" class="flex items-center gap-2 flex-wrap">
+          <button type="button" onclick="shiftDiarioDate(-1)" aria-label="Día anterior" class="w-9 h-9 rounded-lg border border-slate-200 bg-slate-50 hover:border-emerald-500 flex items-center justify-center text-slate-700 cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <input id="diario-date-input" type="date" onchange="onDiarioDatePick(this.value)" class="px-3 h-9 rounded-lg border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 tabular-nums outline-none focus:border-emerald-500" />
+          <button type="button" onclick="shiftDiarioDate(1)" aria-label="Día siguiente" class="w-9 h-9 rounded-lg border border-slate-200 bg-slate-50 hover:border-emerald-500 flex items-center justify-center text-slate-700 cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+          <button type="button" onclick="goDiarioToday()" class="px-3 h-9 rounded-lg border border-slate-200 bg-slate-50 hover:border-emerald-500 text-xs font-semibold text-slate-700 cursor-pointer">
+            Hoy
+          </button>
+        </div>
+
+        <div id="diario-all-label" class="hidden text-sm font-semibold text-slate-700">
+          Mostrando todos tus gastos registrados
+        </div>
+
+        <div class="flex items-center gap-3 self-end sm:self-auto">
+          <div class="text-right">
+            <div class="text-xs text-slate-500" id="diario-total-label">Total del día</div>
+            <div class="text-xl font-bold tabular-nums text-slate-900" id="diario-total-value">S/ 0.00</div>
+          </div>
+          <button type="button" onclick="registerForDate(state.diarioDate)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+            <span>Nuevo</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Category Filter Pills -->
+      <div id="diario-filter-bar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+
+      <!-- Expenses List -->
+      <div id="diario-list-container" class="space-y-4"></div>
+    </section>
+
+    <!-- ===================== VIEW 5: MENSUAL (Individual) ===================== -->
+    <section id="view-mensual" class="hidden animate-view pt-7 space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">Calendario mensual</h1>
+          <p class="text-sm text-slate-500 mt-1">Pasa el mouse sobre los días para ver los gastos más importantes o haz clic para ver el detalle.</p>
+        </div>
+        <div class="text-left sm:text-right">
+          <div class="text-xs text-slate-500">Total del mes</div>
+          <div id="mensual-total-value" class="text-2xl font-bold tabular-nums text-slate-900">S/ 0.00</div>
+        </div>
+      </div>
+
+      <div class="gw-panel overflow-hidden">
+        <!-- Month switcher -->
+        <div class="flex items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-slate-200">
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="shiftMonth(-1)" aria-label="Mes anterior" class="w-9 h-9 rounded-lg border border-slate-200 bg-slate-50 hover:border-blue-500 flex items-center justify-center text-slate-700 cursor-pointer">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <h2 id="mensual-title" class="text-base sm:text-lg font-bold text-slate-900 capitalize min-w-[160px] text-center">
+              Diciembre 2026
+            </h2>
+            <button type="button" onclick="shiftMonth(1)" aria-label="Mes siguiente" class="w-9 h-9 rounded-lg border border-slate-200 bg-slate-50 hover:border-blue-500 flex items-center justify-center text-slate-700 cursor-pointer">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="mensual-count-badge" class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-medium text-slate-600 tabular-nums">
+              0 gastos
+            </span>
+            <button type="button" onclick="goMonthToday()" class="px-3 h-9 rounded-lg border border-slate-200 bg-slate-50 hover:border-blue-500 text-xs font-semibold text-slate-700 cursor-pointer">
+              Hoy
+            </button>
+          </div>
+        </div>
+
+        <!-- Weekdays -->
+        <div class="grid grid-cols-7 border-b border-slate-200 bg-slate-50">
+          <div class="py-2.5 text-center text-xs font-semibold text-slate-500">Lun</div>
+          <div class="py-2.5 text-center text-xs font-semibold text-slate-500">Mar</div>
+          <div class="py-2.5 text-center text-xs font-semibold text-slate-500">Mié</div>
+          <div class="py-2.5 text-center text-xs font-semibold text-slate-500">Jue</div>
+          <div class="py-2.5 text-center text-xs font-semibold text-slate-500">Vie</div>
+          <div class="py-2.5 text-center text-xs font-semibold text-slate-500">Sáb</div>
+          <div class="py-2.5 text-center text-xs font-semibold text-slate-500">Dom</div>
+        </div>
+
+        <!-- Days Grid -->
+        <div id="mensual-grid" class="grid grid-cols-7 gap-px bg-slate-200"></div>
+      </div>
+
+      <!-- Legend -->
+      <div id="mensual-legend" class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-500 px-1"></div>
+    </section>
+
+    <!-- ===================== VIEW 6: ANUAL (Individual) ===================== -->
+    <section id="view-anual" class="hidden animate-view pt-7 space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">Resumen anual</h1>
+          <p class="text-sm text-slate-500 mt-1">Gasto total por mes. Haz clic en cualquier mes para abrir su calendario.</p>
+        </div>
+        <div class="flex items-center gap-2 self-start sm:self-auto">
+          <button type="button" onclick="shiftYear(-1)" aria-label="Año anterior" class="w-9 h-9 rounded-lg border border-slate-200 bg-white hover:border-blue-500 flex items-center justify-center text-slate-700 cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <span id="anual-year-label" class="text-base font-bold tabular-nums min-w-[64px] text-center text-slate-900">2026</span>
+          <button type="button" onclick="shiftYear(1)" aria-label="Año siguiente" class="w-9 h-9 rounded-lg border border-slate-200 bg-white hover:border-blue-500 flex items-center justify-center text-slate-700 cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Left: White calendar with 12 months | Right: Total of all months + bar chart -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <div class="lg:col-span-8 gw-panel p-5 sm:p-6 flex flex-col">
+          <div class="flex items-center justify-between gap-2 pb-4 mb-4 border-b border-slate-100">
+            <div>
+              <h2 id="anual-board-title" class="text-base font-bold text-slate-900">Calendario de meses · 2026</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Cantidad de dinero gastada dentro de cada mes</p>
+            </div>
+            <span class="text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200/70 px-2.5 py-1 rounded-full whitespace-nowrap">
+              12 meses
+            </span>
+          </div>
+          <div id="anual-months-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 flex-1"></div>
+        </div>
+
+        <aside class="lg:col-span-4 gw-panel p-5 sm:p-6 flex flex-col justify-between gap-6">
+          <div>
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Total de todos los meses
+            </div>
+            <div id="anual-grand-total" class="text-3xl sm:text-4xl font-bold tracking-tight tabular-nums text-slate-900 mt-2">
+              S/ 0.00
+            </div>
+            <div id="anual-total-subtitle" class="text-xs text-slate-500 mt-1.5">
+              Año 2026 · 0 gastos registrados
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 mt-5 pt-5 border-t border-slate-100">
+              <div>
+                <div class="text-xs text-slate-500">Promedio / mes</div>
+                <div id="anual-avg-value" class="text-base font-bold tabular-nums text-slate-900 mt-0.5">S/ 0.00</div>
+              </div>
+              <div>
+                <div class="text-xs text-slate-500">Mes con más gasto</div>
+                <div id="anual-peak-label" class="text-base font-bold text-slate-900 mt-0.5 capitalize">—</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-4 border-t border-slate-100">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-semibold text-slate-800">Gráfico por mes</span>
+              <span class="text-xs text-slate-400">Ene – Dic</span>
+            </div>
+            <div id="anual-bar-chart" class="w-full"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Floating Tooltip -->
+  <div id="floating-tooltip" class="w-64 rounded-2xl bg-white border border-slate-200 shadow-2xl p-3.5 text-xs"></div>
+
+  <!-- Day Detail Modal (Mensual) -->
+  <div id="day-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-[2px]" onclick="onModalBackdrop(event, 'day-modal')">
+    <div class="w-full max-w-lg max-h-[88vh] flex flex-col rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden animate-pop">
+      <div class="flex items-start justify-between gap-3 px-5 py-4 border-b border-slate-100">
+        <div>
+          <h3 id="day-modal-title" class="text-base font-bold text-slate-900 capitalize">Detalle del día</h3>
+          <p id="day-modal-subtitle" class="text-xs text-slate-500 mt-0.5">0 gastos</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="text-right">
+            <div class="text-xs text-slate-400">Total</div>
+            <div id="day-modal-total" class="text-lg font-bold tabular-nums text-slate-900">S/ 0.00</div>
+          </div>
+          <button type="button" onclick="closeModal('day-modal')" aria-label="Cerrar" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="day-modal-body" class="p-5 overflow-y-auto space-y-5 flex-1"></div>
+
+      <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-3">
+        <button type="button" onclick="closeModal('day-modal')" class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+          Cerrar
+        </button>
+        <button id="day-modal-add-btn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+          <span>Agregar gasto aquí</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Expense Modal -->
+  <div id="edit-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-[2px]" onclick="onModalBackdrop(event, 'edit-modal')">
+    <form id="edit-form" novalidate class="w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden animate-pop">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+        <h3 class="text-base font-bold text-slate-900">Editar gasto</h3>
+        <button type="button" onclick="closeModal('edit-modal')" aria-label="Cerrar" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div>
+          <label for="edit-category" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Categoría</label>
+          <select id="edit-category" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-emerald-500"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="edit-amount" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Monto</label>
+            <input id="edit-amount" type="number" step="0.01" min="0.01" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold tabular-nums text-slate-900 outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label for="edit-date" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Fecha</label>
+            <input id="edit-date" type="date" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm tabular-nums text-slate-900 outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+        <div>
+          <label for="edit-desc" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Descripción</label>
+          <input id="edit-desc" type="text" maxlength="80" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-emerald-500" />
+        </div>
+        <div>
+          <label for="edit-note" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Nota <span class="font-normal normal-case text-slate-400">(opcional)</span></label>
+          <input id="edit-note" type="text" maxlength="140" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-emerald-500" />
+        </div>
+        <div id="edit-error" class="hidden px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700"></div>
+      </div>
+      <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2">
+        <button type="button" onclick="closeModal('edit-modal')" class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 cursor-pointer">Cancelar</button>
+        <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">Guardar cambios</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Profile Initials Modal -->
+  <div id="profile-modal" class="hidden fixed inset-0 z-[65] flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-[2px]" onclick="onModalBackdrop(event, 'profile-modal')">
+    <form id="profile-form" class="w-full max-w-xs rounded-2xl bg-white border border-slate-200 shadow-2xl p-5 space-y-4 animate-pop">
+      <h3 class="text-base font-bold text-slate-900">Tus iniciales</h3>
+      <input id="profile-initials-input" type="text" maxlength="2" placeholder="JD" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-center text-lg font-bold uppercase tracking-widest text-slate-900 outline-none focus:border-blue-500" />
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" onclick="closeModal('profile-modal')" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer">Cancelar</button>
+        <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer">Guardar</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Confirm Clear Modal -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-[2px]" onclick="onModalBackdrop(event, 'confirm-modal')">
+    <div class="w-full max-w-sm rounded-2xl bg-white border border-slate-200 shadow-2xl p-5 space-y-4 animate-pop">
+      <div class="flex items-start gap-3">
+        <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-slate-900">¿Borrar todos los gastos?</h3>
+          <p class="text-xs text-slate-500 mt-1 leading-relaxed">Esta acción eliminará todos los registros guardados para que puedas empezar desde cero.</p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button type="button" onclick="closeModal('confirm-modal')" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer">Cancelar</button>
+        <button type="button" onclick="confirmClearAll()" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer">Sí, borrar todo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] flex items-center gap-3 px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-medium shadow-xl max-w-[92vw]">
+    <span id="toast-msg">Gasto guardado</span>
+    <button id="toast-action" type="button" class="hidden text-emerald-400 hover:text-emerald-300 font-semibold whitespace-nowrap cursor-pointer"></button>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CATEGORIES (styled as soft pastel pills matching mockup 2)
+    // =========================================================================
+    const CATEGORIES = [
+      {
+        id: 'comidas',
+        label: 'Comidas',
+        color: '#ea580c',
+        bg: '#fff7ed',
+        border: '#fdba74',
+        softBg: 'rgba(234, 88, 12, 0.12)',
+        placeholder: 'Ej. Almuerzo menú, café, cena...',
+        icon: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>'
+      },
+      {
+        id: 'entretenimiento',
+        label: 'Entretenimiento',
+        color: '#9333ea',
+        bg: '#faf5ff',
+        border: '#d8b4fe',
+        softBg: 'rgba(147, 51, 234, 0.12)',
+        placeholder: 'Ej. Cine, streaming, videojuegos...',
+        icon: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2M13 17v2M13 11v2"/>'
+      },
+      {
+        id: 'salidas',
+        label: 'Salidas',
+        color: '#ca8a04',
+        bg: '#fefce8',
+        border: '#fde047',
+        softBg: 'rgba(202, 138, 4, 0.14)',
+        placeholder: 'Ej. Salida con amigos, bar, concierto...',
+        icon: '<path d="M8 22h8"/><path d="M7 10h10"/><path d="M12 15v7"/><path d="M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5Z"/>'
+      },
+      {
+        id: 'ropa',
+        label: 'Ropa',
+        color: '#db2777',
+        bg: '#fdf2f8',
+        border: '#f9a8d4',
+        softBg: 'rgba(219, 39, 119, 0.12)',
+        placeholder: 'Ej. Polo, casaca, pantalón...',
+        icon: '<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23Z"/>'
+      },
+      {
+        id: 'zapatillas',
+        label: 'Zapatillas',
+        color: '#0891b2',
+        bg: '#ecfeff',
+        border: '#67e8f9',
+        softBg: 'rgba(8, 145, 178, 0.12)',
+        placeholder: 'Ej. Running, urbanas, deportivas...',
+        icon: '<path d="M3 16.5V12l3-4 4 2.5 5 1 4 2a2 2 0 0 1 1 1.7V17a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1.5Z"/><path d="M3 15h17"/><path d="M9 10.5l1.5-2"/><path d="M12.5 11.5l1-1.5"/>'
+      },
+      {
+        id: 'transporte',
+        label: 'Transporte',
+        color: '#2563eb',
+        bg: '#eff6ff',
+        border: '#93c5fd',
+        softBg: 'rgba(37, 99, 235, 0.12)',
+        placeholder: 'Ej. Uber, bus, taxi, gasolina...',
+        icon: '<path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/>'
+      },
+      {
+        id: 'compras',
+        label: 'Compras',
+        color: '#059669',
+        bg: '#f0fdf4',
+        border: '#86efac',
+        softBg: 'rgba(5, 150, 105, 0.12)',
+        placeholder: 'Ej. Supermercado, bodega, farmacia...',
+        spanFull: true,
+        icon: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>'
+      }
+    ];
+
+    const CAT_MAP = Object.fromEntries(CATEGORIES.map(c => [c.id, c]));
+    const MONTHS_FULL = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+    const MONTHS_SHORT = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    const MONTHS_LETTER = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+    const WEEKDAYS_FULL = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+
+    const STORAGE_KEY = 'misgastos_v1_data';
+    const META_KEY = 'misgastos_v1_meta';
+
+    // =========================================================================
+    // 2. DATE HELPERS
+    // =========================================================================
+    function pad2(n) { return String(n).padStart(2, '0'); }
+    function toISO(y, m0, d) { return `${y}-${pad2(m0 + 1)}-${pad2(d)}`; }
+    function parseISO(iso) {
+      const [y, m, d] = (iso || '').split('-').map(Number);
+      return { year: y, month: m - 1, day: d };
+    }
+    function todayObj() {
+      const now = new Date();
+      return { year: now.getFullYear(), month: now.getMonth(), day: now.getDate() };
+    }
+    function todayISO() {
+      const t = todayObj();
+      return toISO(t.year, t.month, t.day);
+    }
+    function shiftISODate(iso, deltaDays) {
+      const { year, month, day } = parseISO(iso);
+      const dt = new Date(year, month, day + deltaDays);
+      return toISO(dt.getFullYear(), dt.getMonth(), dt.getDate());
+    }
+    function formatSlashDate(iso) {
+      const { year, month, day } = parseISO(iso);
+      return `${pad2(day)}/${pad2(month + 1)}/${year}`;
+    }
+    function formatLongDate(iso) {
+      const { year, month, day } = parseISO(iso);
+      const dt = new Date(year, month, day);
+      return `${WEEKDAYS_FULL[dt.getDay()]}, ${day} de ${MONTHS_FULL[month].toLowerCase()} de ${year}`;
+    }
+    function formatShortDate(iso) {
+      const { year, month, day } = parseISO(iso);
+      return `${day} ${MONTHS_SHORT[month]} ${year}`;
+    }
+    function daysInMonth(y, m0) { return new Date(y, m0 + 1, 0).getDate(); }
+    function firstWeekdayMonday(y, m0) { return (new Date(y, m0, 1).getDay() + 6) % 7; }
+
+    // =========================================================================
+    // 3. DEMO DATA & STORAGE (keeps same keys as v1 so existing data carries over!)
+    // =========================================================================
+    function createDemoExpenses() {
+      const t = todayObj();
+      const y = t.year, curM = t.month, curD = t.day;
+      const list = [];
+      let seq = 1;
+      const add = (m, d, category, amount, description, note = '') => {
+        if (m > curM) return;
+        const safeDay = Math.min(d, daysInMonth(y, m));
+        if (m === curM && safeDay > curD) return;
+        list.push({ id: `demo_${seq++}`, date: toISO(y, m, safeDay), category, amount: Number(amount.toFixed(2)), description, note });
+      };
+
+      add(curM, 1, 'compras', 142.50, 'Supermercado semanal', 'Frutas, verduras y despensa');
+      add(curM, 2, 'comidas', 18.00, 'Almuerzo menú');
+      add(curM, 2, 'transporte', 12.50, 'Taxi al trabajo');
+      add(curM, 4, 'comidas', 28.00, 'Café y sándwich');
+      add(curM, 5, 'salidas', 95.00, 'Cena con amigos', 'Dividido en 4');
+      add(curM, 5, 'transporte', 19.00, 'Uber de regreso');
+      add(curM, 7, 'entretenimiento', 45.00, 'Cine + canchita');
+      add(curM, 8, 'ropa', 129.90, 'Polo básico y medias');
+      add(curM, 10, 'comidas', 22.00, 'Menú ejecutivo');
+      add(curM, 11, 'compras', 68.40, 'Bodega y limpieza');
+      add(curM, 12, 'salidas', 74.00, 'Salida de viernes', 'Alitas y bebidas');
+      add(curM, 14, 'transporte', 42.00, 'Recarga tarjeta bus');
+      add(curM, 15, 'zapatillas', 289.00, 'Zapatillas urbanas', 'Oferta de temporada');
+      add(curM, 16, 'comidas', 34.50, 'Pollo a la brasa');
+      add(curM, 18, 'entretenimiento', 39.90, 'Suscripción streaming');
+      add(curM, 19, 'ropa', 89.00, 'Camisa casual');
+      add(curM, 20, 'compras', 112.00, 'Compras del mercado');
+      add(curM, 21, 'salidas', 118.00, 'Almuerzo familiar');
+      add(curM, 22, 'transporte', 16.00, 'Uber centro');
+      add(curM, 24, 'comidas', 56.00, 'Cena especial');
+      add(curM, 25, 'entretenimiento', 60.00, 'Bowling con amigos');
+      add(curM, curD, 'comidas', 24.00, 'Almuerzo menú criollo', 'Con bebida incluida');
+      add(curM, curD, 'transporte', 14.50, 'Pasaje y taxi', 'Ida y vuelta');
+
+      const templates = [
+        { m: 0, items: [['compras', 310, 'Compras de enero'], ['comidas', 245, 'Almuerzos del mes'], ['transporte', 92, 'Movilidad'], ['entretenimiento', 88, 'Cine y streaming']] },
+        { m: 1, items: [['compras', 270, 'Supermercado'], ['comidas', 210, 'Restaurantes'], ['salidas', 165, 'Salidas de verano'], ['transporte', 84, 'Taxis y bus']] },
+        { m: 2, items: [['ropa', 195, 'Cambio de ropa'], ['compras', 340, 'Despensa'], ['comidas', 260, 'Menús diarios'], ['transporte', 95, 'Transporte']] },
+        { m: 3, items: [['comidas', 225, 'Comidas'], ['compras', 285, 'Compras'], ['entretenimiento', 120, 'Concierto / cine'], ['transporte', 78, 'Movilidad']] },
+        { m: 4, items: [['zapatillas', 320, 'Zapatillas deportivas'], ['salidas', 180, 'Celebración familiar'], ['compras', 290, 'Supermercado'], ['comidas', 240, 'Comidas']] },
+        { m: 5, items: [['compras', 330, 'Compras mensuales'], ['comidas', 265, 'Restaurantes'], ['ropa', 150, 'Casaca'], ['transporte', 90, 'Transporte']] },
+        { m: 6, items: [['salidas', 280, 'Salidas de feriado'], ['comidas', 310, 'Almuerzos y cenas'], ['compras', 360, 'Supermercado'], ['entretenimiento', 110, 'Paseos'], ['transporte', 115, 'Movilidad']] },
+        { m: 7, items: [['compras', 295, 'Despensa'], ['comidas', 235, 'Menús'], ['ropa', 140, 'Pantalón'], ['transporte', 88, 'Movilidad']] },
+        { m: 8, items: [['comidas', 250, 'Comidas'], ['compras', 305, 'Compras'], ['entretenimiento', 95, 'Streaming y cine'], ['salidas', 140, 'Salida de amigos'], ['transporte', 92, 'Movilidad']] },
+        { m: 9, items: [['zapatillas', 265, 'Zapatillas running'], ['compras', 315, 'Supermercado'], ['comidas', 245, 'Almuerzos'], ['transporte', 96, 'Transporte']] },
+        { m: 10, items: [['ropa', 240, 'Ropa de oferta'], ['compras', 350, 'Compras del mes'], ['comidas', 275, 'Comidas'], ['salidas', 190, 'Salidas'], ['entretenimiento', 85, 'Cine']] }
+      ];
+      templates.forEach(({ m, items }) => {
+        if (m >= curM) return;
+        items.forEach(([cat, amt, desc], idx) => add(m, 3 + idx * 5, cat, amt, desc));
+      });
+      return list;
+    }
+
+    function loadStorage() {
+      let expenses = null;
+      let meta = { currency: 'S/', isDemo: true, initials: 'JD' };
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) expenses = parsed;
+        }
+        const rawMeta = localStorage.getItem(META_KEY);
+        if (rawMeta) meta = { ...meta, ...JSON.parse(rawMeta) };
+      } catch (e) {}
+      if (expenses === null) {
+        expenses = createDemoExpenses();
+        meta.isDemo = true;
+        saveStorage(expenses, meta);
+      }
+      return { expenses, meta };
+    }
+
+    function saveStorage(expenses, meta) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(expenses));
+        localStorage.setItem(META_KEY, JSON.stringify(meta));
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 4. STATE
+    // =========================================================================
+    const loaded = loadStorage();
+    const today = todayObj();
+
+    const state = {
+      view: 'inicio',       // 'inicio' | 'registrar' | 'ver' | 'diario' | 'mensual' | 'anual'
+      expenses: loaded.expenses,
+      meta: loaded.meta,
+      selectedCategory: 'comidas',
+      formDate: todayISO(),
+      diarioDate: todayISO(),
+      diarioMode: 'day',
+      diarioFilterCat: 'all',
+      viewYear: today.year,
+      viewMonth: today.month,
+      annualYear: today.year,
+      editingId: null,
+      lastDeleted: null,
+      activeModalDate: null
+    };
+
+    function persist() { saveStorage(state.expenses, state.meta); }
+
+    function fmtMoney(num) {
+      const sym = state.meta.currency === '$' ? '$' : 'S/';
+      return `${sym} ${Number(num || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    function fmtMoneyCompact(num) {
+      const sym = state.meta.currency === '$' ? '$' : 'S/';
+      const v = Number(num || 0);
+      if (v >= 1000) return `${sym} ${(v / 1000).toLocaleString('es-PE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}k`;
+      return `${sym} ${Math.round(v)}`;
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    }
+
+    function catIconSvg(catId, cls = 'w-4 h-4') {
+      const cat = CAT_MAP[catId] || CAT_MAP.compras;
+      return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${cat.icon}</svg>`;
+    }
+
+    // =========================================================================
+    // 5. NAVIGATION & HEADER
+    // =========================================================================
+    function navigateTo(view, focusAmount = false) {
+      hideTooltip();
+      closeAllPopovers();
+      state.view = view;
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (focusAmount && view === 'registrar') {
+        setTimeout(() => document.getElementById('input-amount')?.focus(), 180);
+      }
+    }
+
+    function handleHeaderBack() {
+      if (state.view === 'diario' || state.view === 'mensual' || state.view === 'anual') {
+        navigateTo('ver');
+      } else {
+        navigateTo('inicio');
+      }
+    }
+
+    function registerForDate(isoDate) {
+      closeModal('day-modal');
+      state.formDate = isoDate;
+      navigateTo('registrar', true);
+    }
+
+    function openSelectedDateInDiario() {
+      state.diarioDate = state.formDate;
+      state.diarioMode = 'day';
+      navigateTo('diario');
+    }
+
+    function renderAll() {
+      // Header state
+      const sym = state.meta.currency === '$' ? '$' : 'S/';
+      document.getElementById('currency-btn').textContent = sym;
+      document.getElementById('menu-currency-badge').textContent = sym;
+      document.getElementById('form-currency-prefix').textContent = sym;
+      document.getElementById('avatar-btn').textContent = (state.meta.initials || 'JD').slice(0, 2).toUpperCase();
+
+      // Bell red dot & summary
+      document.getElementById('bell-dot').classList.toggle('hidden', !state.meta.isDemo || state.expenses.length === 0);
+      renderBellSummary();
+
+      // Show/hide header brand + back link matching mockups
+      const headerLeft = document.getElementById('header-left');
+      const backBtn = document.getElementById('header-back-btn');
+      const backLabel = document.getElementById('header-back-label');
+
+      if (state.view === 'inicio') {
+        headerLeft.classList.add('invisible');
+        backBtn.classList.add('hidden');
+        backBtn.classList.remove('flex');
+      } else {
+        headerLeft.classList.remove('invisible');
+        backBtn.classList.remove('hidden');
+        backBtn.classList.add('flex');
+        backLabel.textContent = (state.view === 'diario' || state.view === 'mensual' || state.view === 'anual')
+          ? 'Volver a Ver gastos'
+          : 'Volver al Inicio';
+      }
+
+      // Demo note on Home
+      const demoNote = document.getElementById('inicio-demo-note');
+      demoNote.classList.toggle('hidden', !(state.view === 'inicio' && state.meta.isDemo && state.expenses.length > 0));
+
+      // Views visibility
+      ['inicio', 'registrar', 'ver', 'diario', 'mensual', 'anual'].forEach(v => {
+        document.getElementById(`view-${v}`).classList.toggle('hidden', state.view !== v);
+      });
+
+      if (state.view === 'registrar') {
+        renderRegistrar();
+      } else if (state.view === 'diario') {
+        renderDiario();
+      } else if (state.view === 'mensual') {
+        renderMensual();
+      } else if (state.view === 'anual') {
+        renderAnual();
+      }
+    }
+
+    function renderBellSummary() {
+      const tISO = todayISO();
+      const t = todayObj();
+      const todayTotal = state.expenses.filter(e => e.date === tISO).reduce((s, e) => s + e.amount, 0);
+      const monthTotal = state.expenses.filter(e => {
+        const p = parseISO(e.date);
+        return p.year === t.year && p.month === t.month;
+      }).reduce((s, e) => s + e.amount, 0);
+      const yearTotal = state.expenses.filter(e => parseISO(e.date).year === t.year).reduce((s, e) => s + e.amount, 0);
+
+      document.getElementById('bell-summary-body').innerHTML = `
+        <div class="flex items-center justify-between py-1"><span>Gastado hoy</span><span class="font-bold tabular-nums text-slate-900">${fmtMoney(todayTotal)}</span></div>
+        <div class="flex items-center justify-between py-1"><span>${MONTHS_FULL[t.month]}</span><span class="font-bold tabular-nums text-slate-900">${fmtMoney(monthTotal)}</span></div>
+        <div class="flex items-center justify-between py-1"><span>Año ${t.year}</span><span class="font-bold tabular-nums text-slate-900">${fmtMoney(yearTotal)}</span></div>
+      `;
+      document.getElementById('bell-demo-action').classList.toggle('hidden', !(state.meta.isDemo && state.expenses.length > 0));
+    }
+
+    // =========================================================================
+    // 6. REGISTRAR GASTOS (Mockup 2 + Live Daily List)
+    // =========================================================================
+    function renderRegistrar() {
+      // Date visual field
+      const dateInput = document.getElementById('input-date');
+      dateInput.value = state.formDate;
+      document.getElementById('form-date-display').textContent = formatSlashDate(state.formDate);
+
+      const badge = document.getElementById('form-date-badge');
+      if (state.formDate === todayISO()) {
+        badge.textContent = 'Hoy · Automática';
+        badge.className = 'px-2.5 py-0.5 rounded-lg bg-emerald-100 text-emerald-700 text-[11px] font-semibold';
+      } else {
+        badge.textContent = 'Fecha elegida';
+        badge.className = 'px-2.5 py-0.5 rounded-lg bg-blue-100 text-blue-700 text-[11px] font-semibold';
+      }
+
+      // Pastel category buttons
+      const grid = document.getElementById('category-grid');
+      grid.innerHTML = CATEGORIES.map(cat => {
+        const selected = state.selectedCategory === cat.id;
+        return `
+          <button
+            type="button"
+            onclick="selectCategory('${cat.id}')"
+            class="cat-pill ${cat.spanFull ? 'col-span-2 justify-center' : ''} flex items-center gap-2.5 px-3.5 py-2.5 text-left cursor-pointer ${selected ? 'selected' : ''}"
+            style="background-color:${cat.bg}; border-color:${cat.border}; --pill-ring:${cat.color};"
+          >
+            <span class="shrink-0 flex items-center justify-center" style="color:${cat.color};">
+              ${catIconSvg(cat.id, 'w-[18px] h-[18px]')}
+            </span>
+            <span class="text-sm font-medium text-slate-800 truncate">${cat.label}</span>
+            ${selected ? `<span class="ml-auto w-4 h-4 rounded-full flex items-center justify-center text-white shrink-0 ${cat.spanFull ? 'ml-1' : ''}" style="background:${cat.color};">
+              <svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M20 6L9 17l-5-5"/></svg>
+            </span>` : ''}
+          </button>
+        `;
+      }).join('');
+
+      const activeCat = CAT_MAP[state.selectedCategory];
+      const descInput = document.getElementById('input-desc');
+      descInput.placeholder = activeCat ? `Descripción (${activeCat.placeholder})` : 'Descripción';
+
+      // Live summary under the form
+      const isToday = state.formDate === todayISO();
+      document.getElementById('aside-date-title').textContent = isToday ? 'Registrados hoy' : 'Registrados ese día';
+      document.getElementById('aside-date-subtitle').textContent = formatLongDate(state.formDate);
+
+      const dayItems = state.expenses.filter(e => e.date === state.formDate).slice().reverse();
+      const dayTotal = dayItems.reduce((s, e) => s + e.amount, 0);
+      document.getElementById('aside-day-total').textContent = fmtMoney(dayTotal);
+
+      const { year, month } = parseISO(state.formDate);
+      const monthTotal = state.expenses
+        .filter(e => { const p = parseISO(e.date); return p.year === year && p.month === month; })
+        .reduce((s, e) => s + e.amount, 0);
+      document.getElementById('aside-month-summary').textContent = `${MONTHS_FULL[month]}: ${fmtMoney(monthTotal)}`;
+
+      const listEl = document.getElementById('aside-expense-list');
+      if (dayItems.length === 0) {
+        listEl.innerHTML = `<div class="py-6 text-center text-xs text-slate-400">Sin gastos registrados en esta fecha todavía.</div>`;
+      } else {
+        listEl.innerHTML = dayItems.slice(0, 5).map(e => renderCompactExpenseRow(e)).join('') +
+          (dayItems.length > 5 ? `<div class="pt-2.5 text-center text-xs text-slate-400">+ ${dayItems.length - 5} gastos más este día</div>` : '');
+      }
+    }
+
+    function selectCategory(catId) {
+      state.selectedCategory = catId;
+      renderRegistrar();
+    }
+
+    function setQuickAmount(val) {
+      const inp = document.getElementById('input-amount');
+      inp.value = val;
+      inp.focus();
+    }
+
+    function openDatePicker() {
+      const inp = document.getElementById('input-date');
+      if (!inp) return;
+      try {
+        if (typeof inp.showPicker === 'function') inp.showPicker();
+        else inp.focus();
+      } catch (e) {
+        inp.focus();
+      }
+    }
+
+    function toggleNoteField() {
+      const note = document.getElementById('input-note');
+      const btn = document.getElementById('toggle-note-btn');
+      const hidden = note.classList.contains('hidden');
+      note.classList.toggle('hidden', !hidden);
+      btn.textContent = hidden ? '− Ocultar nota' : '+ Agregar nota opcional';
+      if (hidden) note.focus();
+    }
+
+    function renderCompactExpenseRow(e) {
+      const cat = CAT_MAP[e.category] || CAT_MAP.compras;
+      return `
+        <div class="py-3 flex items-center gap-3 group">
+          <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border" style="background:${cat.bg}; border-color:${cat.border}; color:${cat.color};">
+            ${catIconSvg(e.category, 'w-4 h-4')}
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-medium text-slate-900 truncate">${escapeHtml(e.description || cat.label)}</div>
+            <div class="text-xs text-slate-500 truncate">${cat.label}${e.note ? ' · ' + escapeHtml(e.note) : ''}</div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <span class="text-sm font-bold tabular-nums text-slate-900 mr-0.5">${fmtMoney(e.amount)}</span>
+            <button type="button" onclick="openEditModal('${e.id}')" title="Editar" aria-label="Editar" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-all cursor-pointer">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            </button>
+            <button type="button" onclick="deleteExpense('${e.id}')" title="Eliminar" aria-label="Eliminar" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-all cursor-pointer">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    document.getElementById('input-date').addEventListener('change', (ev) => {
+      if (ev.target.value) {
+        state.formDate = ev.target.value;
+        renderRegistrar();
+      }
+    });
+
+    document.getElementById('expense-form').addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const errBox = document.getElementById('form-error');
+      const amt = parseFloat(document.getElementById('input-amount').value);
+      const dateVal = state.formDate || todayISO();
+      const descRaw = document.getElementById('input-desc').value.trim();
+      const noteRaw = document.getElementById('input-note').value.trim();
+
+      if (isNaN(amt) || amt <= 0) {
+        errBox.textContent = 'Ingresa un monto válido mayor a 0.';
+        errBox.classList.remove('hidden');
+        document.getElementById('input-amount').focus();
+        return;
+      }
+      errBox.classList.add('hidden');
+
+      const cat = CAT_MAP[state.selectedCategory] || CAT_MAP.compras;
+      const newExp = {
+        id: `exp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        date: dateVal,
+        category: state.selectedCategory,
+        amount: Math.round(amt * 100) / 100,
+        description: descRaw || cat.label,
+        note: noteRaw
+      };
+
+      state.expenses.push(newExp);
+      state.diarioDate = dateVal;
+      const p = parseISO(dateVal);
+      state.viewYear = p.year;
+      state.viewMonth = p.month;
+      state.annualYear = p.year;
+      persist();
+
+      document.getElementById('input-amount').value = '';
+      document.getElementById('input-desc').value = '';
+      document.getElementById('input-note').value = '';
+      renderAll();
+
+      showToast(`Guardado: ${cat.label} (${fmtMoney(newExp.amount)})`, 'Ver diario', () => {
+        navigateTo('diario');
+      });
+    });
+
+    // =========================================================================
+    // 7. DIARIO (Individual)
+    // =========================================================================
+    function setDiarioMode(mode) { state.diarioMode = mode; renderDiario(); }
+    function shiftDiarioDate(delta) { state.diarioDate = shiftISODate(state.diarioDate, delta); renderDiario(); }
+    function onDiarioDatePick(val) { if (val) { state.diarioDate = val; renderDiario(); } }
+    function goDiarioToday() { state.diarioDate = todayISO(); state.diarioMode = 'day'; renderDiario(); }
+    function setDiarioFilter(catId) { state.diarioFilterCat = catId; renderDiario(); }
+
+    function renderDiario() {
+      const btnDay = document.getElementById('diario-mode-day');
+      const btnAll = document.getElementById('diario-mode-all');
+      btnDay.className = `px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${state.diarioMode === 'day' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-900'}`;
+      btnAll.className = `px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${state.diarioMode === 'all' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-900'}`;
+
+      document.getElementById('diario-date-controls').classList.toggle('hidden', state.diarioMode !== 'day');
+      document.getElementById('diario-all-label').classList.toggle('hidden', state.diarioMode !== 'all');
+      document.getElementById('diario-date-input').value = state.diarioDate;
+
+      document.getElementById('diario-filter-bar').innerHTML = [
+        `<button type="button" onclick="setDiarioFilter('all')" class="px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition-colors cursor-pointer ${
+          state.diarioFilterCat === 'all' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400'
+        }">Todas</button>`,
+        ...CATEGORIES.map(c => {
+          const active = state.diarioFilterCat === c.id;
+          return `<button type="button" onclick="setDiarioFilter('${c.id}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition-colors cursor-pointer" style="${
+            active ? `background:${c.color}; color:#fff; border-color:${c.color};` : `background:${c.bg}; color:#334155; border-color:${c.border};`
+          }">
+            <span class="w-2 h-2 rounded-full" style="background:${active ? '#fff' : c.color};"></span>
+            ${c.label}
+          </button>`;
+        })
+      ].join('');
+
+      let filtered = state.expenses.slice();
+      if (state.diarioMode === 'day') filtered = filtered.filter(e => e.date === state.diarioDate);
+      if (state.diarioFilterCat !== 'all') filtered = filtered.filter(e => e.category === state.diarioFilterCat);
+
+      const total = filtered.reduce((s, e) => s + e.amount, 0);
+      document.getElementById('diario-total-label').textContent = state.diarioMode === 'day' ? 'Total del día' : 'Total mostrado';
+      document.getElementById('diario-total-value').textContent = fmtMoney(total);
+
+      const container = document.getElementById('diario-list-container');
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="gw-panel p-10 text-center">
+            <h3 class="text-sm font-bold text-slate-900">No hay gastos para mostrar</h3>
+            <p class="text-xs text-slate-500 mt-1">${state.diarioMode === 'day' ? 'No registraste gastos el ' + formatLongDate(state.diarioDate).toLowerCase() + '.' : 'Prueba cambiando el filtro o registra un nuevo gasto.'}</p>
+            <div class="flex flex-wrap items-center justify-center gap-2 mt-4">
+              <button type="button" onclick="registerForDate('${state.diarioDate}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
+                Registrar gasto
+              </button>
+              ${state.diarioMode === 'day' && state.expenses.length > 0 ? `<button type="button" onclick="setDiarioMode('all')" class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">Ver todo el historial</button>` : ''}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const groups = {};
+      filtered.forEach(e => { (groups[e.date] ||= []).push(e); });
+      const sortedDates = Object.keys(groups).sort((a, b) => b.localeCompare(a));
+
+      container.innerHTML = sortedDates.map(iso => {
+        const items = groups[iso].slice().reverse();
+        const daySum = items.reduce((s, e) => s + e.amount, 0);
+        const isToday = iso === todayISO();
+        return `
+          <div class="gw-panel overflow-hidden">
+            <div class="px-4 sm:px-5 py-3 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-sm font-bold text-slate-900 capitalize truncate">${formatLongDate(iso)}</span>
+                ${isToday ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-600 text-white shrink-0">Hoy</span>' : ''}
+              </div>
+              <div class="text-sm font-bold tabular-nums text-slate-900 shrink-0">${fmtMoney(daySum)}</div>
+            </div>
+            <div class="divide-y divide-slate-100 px-4 sm:px-5">
+              ${items.map(e => renderCompactExpenseRow(e)).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 8. MENSUAL (Individual — hover preview + click detail modal)
+    // =========================================================================
+    function shiftMonth(delta) {
+      let m = state.viewMonth + delta, y = state.viewYear;
+      while (m < 0) { m += 12; y--; }
+      while (m > 11) { m -= 12; y++; }
+      state.viewMonth = m;
+      state.viewYear = y;
+      hideTooltip();
+      renderMensual();
+    }
+
+    function goMonthToday() {
+      const t = todayObj();
+      state.viewYear = t.year;
+      state.viewMonth = t.month;
+      renderMensual();
+    }
+
+    function summarizeCategories(items) {
+      const sums = {};
+      items.forEach(e => { sums[e.category] = (sums[e.category] || 0) + e.amount; });
+      return Object.entries(sums).map(([id, total]) => ({ id, total, cat: CAT_MAP[id] || CAT_MAP.compras })).sort((a, b) => b.total - a.total);
+    }
+
+    function renderMensual() {
+      const y = state.viewYear, m = state.viewMonth;
+      document.getElementById('mensual-title').textContent = `${MONTHS_FULL[m]} ${y}`;
+
+      const monthExpenses = state.expenses.filter(e => {
+        const p = parseISO(e.date);
+        return p.year === y && p.month === m;
+      });
+      const monthTotal = monthExpenses.reduce((s, e) => s + e.amount, 0);
+      document.getElementById('mensual-total-value').textContent = fmtMoney(monthTotal);
+      document.getElementById('mensual-count-badge').textContent = `${monthExpenses.length} ${monthExpenses.length === 1 ? 'gasto' : 'gastos'}`;
+
+      const byDate = {};
+      monthExpenses.forEach(e => { (byDate[e.date] ||= []).push(e); });
+
+      const startOffset = firstWeekdayMonday(y, m);
+      const totalDays = daysInMonth(y, m);
+      const totalCells = Math.ceil((startOffset + totalDays) / 7) * 7;
+      const todayStr = todayISO();
+
+      let html = '';
+      for (let i = 0; i < totalCells; i++) {
+        const dNum = i - startOffset + 1;
+        if (dNum < 1 || dNum > totalDays) {
+          html += `<div class="min-h-[76px] sm:min-h-[100px] bg-slate-50/70"></div>`;
+          continue;
+        }
+        const iso = toISO(y, m, dNum);
+        const items = byDate[iso] || [];
+        const dayTotal = items.reduce((s, e) => s + e.amount, 0);
+        const isToday = iso === todayStr;
+        const cats = summarizeCategories(items);
+
+        html += `
+          <button
+            type="button"
+            onclick="openDayModal('${iso}')"
+            onmouseenter="showDayTooltip(event, '${iso}')"
+            onmousemove="moveTooltip(event)"
+            onmouseleave="hideTooltip()"
+            class="cal-day-cell relative min-h-[76px] sm:min-h-[100px] p-1.5 sm:p-2.5 bg-white text-left flex flex-col justify-between cursor-pointer focus:outline-none"
+          >
+            <div class="flex items-center justify-between gap-1">
+              <span class="inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold tabular-nums ${
+                isToday ? 'bg-blue-600 text-white' : 'text-slate-700'
+              }">${dNum}</span>
+              ${items.length > 0 ? `<span class="hidden sm:inline text-[11px] font-medium text-slate-400">${items.length}</span>` : ''}
+            </div>
+            ${items.length > 0 ? `
+              <div class="space-y-1.5 min-w-0">
+                <div class="flex items-center gap-1 flex-wrap">
+                  ${cats.slice(0, 4).map(c => `<span class="w-2 h-2 rounded-full shrink-0" style="background:${c.cat.color};"></span>`).join('')}
+                  ${cats.length > 4 ? '<span class="text-[10px] leading-none text-slate-400">+</span>' : ''}
+                </div>
+                <div class="text-[11px] sm:text-xs font-bold tabular-nums text-slate-900 truncate">
+                  <span class="hidden sm:inline">${fmtMoney(dayTotal)}</span>
+                  <span class="sm:hidden">${fmtMoneyCompact(dayTotal)}</span>
+                </div>
+              </div>
+            ` : `<div class="text-[11px] text-transparent select-none">—</div>`}
+          </button>
+        `;
+      }
+      document.getElementById('mensual-grid').innerHTML = html;
+
+      document.getElementById('mensual-legend').innerHTML = CATEGORIES.map(c => `
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full" style="background:${c.color};"></span>
+          <span>${c.label}</span>
+        </span>
+      `).join('');
+    }
+
+    function showDayTooltip(ev, iso) {
+      const items = state.expenses.filter(e => e.date === iso);
+      const tooltip = document.getElementById('floating-tooltip');
+      if (items.length === 0) {
+        tooltip.innerHTML = `
+          <div class="font-bold text-slate-900 capitalize">${formatLongDate(iso)}</div>
+          <div class="text-slate-500 mt-1">Sin gastos registrados</div>
+          <div class="mt-2 pt-2 border-t border-slate-100 text-[11px] text-emerald-600 font-semibold">Clic para agregar un gasto</div>
+        `;
+      } else {
+        const total = items.reduce((s, e) => s + e.amount, 0);
+        const cats = summarizeCategories(items);
+        const top = cats.slice(0, 4);
+        const rest = cats.length - top.length;
+        tooltip.innerHTML = `
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+            <span class="font-bold text-slate-900">${formatShortDate(iso)}</span>
+            <span class="font-bold tabular-nums text-slate-900">${fmtMoney(total)}</span>
+          </div>
+          <div class="mt-2 space-y-1.5">
+            ${top.map(c => `
+              <div class="flex items-center justify-between gap-2">
+                <span class="flex items-center gap-1.5 min-w-0 text-slate-700">
+                  <span class="w-2 h-2 rounded-full shrink-0" style="background:${c.cat.color};"></span>
+                  <span class="truncate">${c.cat.label}</span>
+                </span>
+                <span class="font-semibold tabular-nums text-slate-900 shrink-0">${fmtMoney(c.total)}</span>
+              </div>
+            `).join('')}
+            ${rest > 0 ? `<div class="text-[11px] text-slate-400">+ ${rest} ${rest === 1 ? 'categoría más' : 'categorías más'}</div>` : ''}
+          </div>
+          <div class="mt-2.5 pt-2 border-t border-slate-100 text-[11px] text-blue-600 font-semibold">Haz clic para ver el detalle</div>
+        `;
+      }
+      tooltip.classList.add('visible');
+      moveTooltip(ev);
+    }
+
+    function showMonthTooltip(ev, year, month0) {
+      const items = state.expenses.filter(e => {
+        const p = parseISO(e.date);
+        return p.year === year && p.month === month0;
+      });
+      const tooltip = document.getElementById('floating-tooltip');
+      const total = items.reduce((s, e) => s + e.amount, 0);
+      if (items.length === 0) {
+        tooltip.innerHTML = `
+          <div class="font-bold text-slate-900">${MONTHS_FULL[month0]} ${year}</div>
+          <div class="text-slate-500 mt-1">Sin gastos registrados</div>
+        `;
+      } else {
+        const cats = summarizeCategories(items).slice(0, 3);
+        tooltip.innerHTML = `
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+            <span class="font-bold text-slate-900">${MONTHS_FULL[month0]} ${year}</span>
+            <span class="font-bold tabular-nums text-slate-900">${fmtMoney(total)}</span>
+          </div>
+          <div class="mt-2 space-y-1.5">
+            ${cats.map(c => `
+              <div class="flex items-center justify-between gap-2">
+                <span class="flex items-center gap-1.5 text-slate-700"><span class="w-2 h-2 rounded-full" style="background:${c.cat.color};"></span>${c.cat.label}</span>
+                <span class="font-semibold tabular-nums text-slate-900">${fmtMoney(c.total)}</span>
+              </div>
+            `).join('')}
+          </div>
+          <div class="mt-2.5 pt-2 border-t border-slate-100 text-[11px] text-blue-600 font-semibold">Clic para abrir calendario mensual</div>
+        `;
+      }
+      tooltip.classList.add('visible');
+      moveTooltip(ev);
+    }
+
+    function moveTooltip(ev) {
+      const tooltip = document.getElementById('floating-tooltip');
+      if (!tooltip.classList.contains('visible')) return;
+      const off = 14;
+      const tw = tooltip.offsetWidth || 256;
+      const th = tooltip.offsetHeight || 140;
+      let left = ev.clientX + off, top = ev.clientY + off;
+      if (left + tw > window.innerWidth - 12) left = ev.clientX - tw - off;
+      if (top + th > window.innerHeight - 12) top = ev.clientY - th - off;
+      tooltip.style.left = `${Math.max(12, left)}px`;
+      tooltip.style.top = `${Math.max(12, top)}px`;
+    }
+    function hideTooltip() { document.getElementById('floating-tooltip').classList.remove('visible'); }
+
+    // Day Detail Modal
+    function openDayModal(iso) {
+      hideTooltip();
+      state.activeModalDate = iso;
+      renderDayModalContent(iso);
+      document.getElementById('day-modal').classList.remove('hidden');
+    }
+
+    function renderDayModalContent(iso) {
+      const items = state.expenses.filter(e => e.date === iso).slice().reverse();
+      const total = items.reduce((s, e) => s + e.amount, 0);
+      document.getElementById('day-modal-title').textContent = formatLongDate(iso);
+      document.getElementById('day-modal-subtitle').textContent = `${items.length} ${items.length === 1 ? 'gasto registrado' : 'gastos registrados'}`;
+      document.getElementById('day-modal-total').textContent = fmtMoney(total);
+      document.getElementById('day-modal-add-btn').onclick = () => registerForDate(iso);
+
+      const body = document.getElementById('day-modal-body');
+      if (items.length === 0) {
+        body.innerHTML = `<div class="py-8 text-center"><p class="text-sm font-semibold text-slate-800">No hay gastos este día</p><p class="text-xs text-slate-500 mt-1">Usa el botón de abajo para registrar un gasto aquí.</p></div>`;
+        return;
+      }
+      const cats = summarizeCategories(items);
+      body.innerHTML = `
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Por categoría</div>
+          <div class="space-y-2.5">
+            ${cats.map(c => {
+              const pct = total > 0 ? (c.total / total) * 100 : 0;
+              return `
+                <div>
+                  <div class="flex items-center justify-between text-xs mb-1">
+                    <span class="flex items-center gap-1.5 font-semibold text-slate-700">
+                      <span class="w-2.5 h-2.5 rounded-full" style="background:${c.cat.color};"></span>${c.cat.label}
+                    </span>
+                    <span class="tabular-nums font-bold text-slate-900">${fmtMoney(c.total)} <span class="font-normal text-slate-400">(${Math.round(pct)}%)</span></span>
+                  </div>
+                  <div class="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                    <div class="h-full rounded-full" style="width:${pct}%; background:${c.cat.color};"></div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Detalle de movimientos</div>
+          <div class="divide-y divide-slate-100">${items.map(e => renderCompactExpenseRow(e)).join('')}</div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 9. ANUAL (Individual — left white calendar + right total & bar graph)
+    // =========================================================================
+    function shiftYear(delta) { state.annualYear += delta; hideTooltip(); renderAnual(); }
+
+    function openMonthFromAnnual(month0) {
+      hideTooltip();
+      state.viewYear = state.annualYear;
+      state.viewMonth = month0;
+      navigateTo('mensual');
+    }
+
+    function renderAnual() {
+      const y = state.annualYear;
+      document.getElementById('anual-year-label').textContent = y;
+      document.getElementById('anual-board-title').textContent = `Calendario de meses · ${y}`;
+
+      const totals = Array(12).fill(0);
+      const counts = Array(12).fill(0);
+      let yearCount = 0;
+
+      state.expenses.forEach(e => {
+        const p = parseISO(e.date);
+        if (p.year === y) { totals[p.month] += e.amount; counts[p.month] += 1; yearCount += 1; }
+      });
+
+      const grandTotal = totals.reduce((a, b) => a + b, 0);
+      const maxVal = Math.max(...totals, 0);
+      const peakIdx = maxVal > 0 ? totals.indexOf(maxVal) : -1;
+      const activeMonths = totals.filter(v => v > 0).length;
+      const avg = activeMonths > 0 ? grandTotal / activeMonths : 0;
+      const t = todayObj();
+
+      document.getElementById('anual-months-grid').innerHTML = MONTHS_FULL.map((name, idx) => {
+        const val = totals[idx], cnt = counts[idx];
+        const pct = maxVal > 0 ? Math.max(val > 0 ? 6 : 0, (val / maxVal) * 100) : 0;
+        const isCurrent = y === t.year && idx === t.month;
+        const isPeak = idx === peakIdx && val > 0;
+        return `
+          <button
+            type="button"
+            onclick="openMonthFromAnnual(${idx})"
+            onmouseenter="showMonthTooltip(event, ${y}, ${idx})"
+            onmousemove="moveTooltip(event)"
+            onmouseleave="hideTooltip()"
+            class="annual-month-tile ${val > 0 ? 'has-data' : ''} ${isPeak ? 'is-peak' : ''} rounded-xl p-3.5 text-left flex flex-col justify-between min-h-[108px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-400"
+          >
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-xs font-bold ${isPeak ? 'text-emerald-800' : 'text-slate-600'}">${name}</span>
+              ${isCurrent ? '<span class="w-2 h-2 rounded-full bg-blue-600 shrink-0" title="Mes actual"></span>' : ''}
+            </div>
+            <div class="my-2">
+              <div class="text-sm sm:text-base font-bold tabular-nums ${val > 0 ? 'text-slate-900' : 'text-slate-300'}">${fmtMoney(val)}</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">${cnt > 0 ? `${cnt} ${cnt === 1 ? 'gasto' : 'gastos'}` : 'Sin registros'}</div>
+            </div>
+            <div class="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-300" style="width:${pct}%; background-color:${isPeak ? '#059669' : '#3b82f6'};"></div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      document.getElementById('anual-grand-total').textContent = fmtMoney(grandTotal);
+      document.getElementById('anual-total-subtitle').textContent = `Año ${y} · ${yearCount} ${yearCount === 1 ? 'gasto registrado' : 'gastos registrados'}`;
+      document.getElementById('anual-avg-value').textContent = fmtMoney(avg);
+      document.getElementById('anual-peak-label').textContent = peakIdx >= 0 ? MONTHS_FULL[peakIdx] : '—';
+
+      const W = 320, H = 148, padBottom = 22, padTop = 10, chartH = H - padBottom - padTop, step = W / 12, barW = 16;
+      const bars = totals.map((val, idx) => {
+        const barH = maxVal > 0 ? Math.max(val > 0 ? 4 : 0, (val / maxVal) * chartH) : 0;
+        const x = idx * step + (step - barW) / 2;
+        const barY = padTop + (chartH - barH);
+        const isPeak = idx === peakIdx && val > 0;
+        const fill = val === 0 ? '#e2e8f0' : (isPeak ? '#059669' : '#3b82f6');
+        return `
+          <g class="cursor-pointer" onclick="openMonthFromAnnual(${idx})" onmouseenter="showMonthTooltip(event, ${y}, ${idx})" onmousemove="moveTooltip(event)" onmouseleave="hideTooltip()">
+            <rect x="${x - 3}" y="0" width="${barW + 6}" height="${H}" fill="transparent"></rect>
+            <rect x="${x}" y="${padTop}" width="${barW}" height="${chartH}" rx="4" fill="#f1f5f9"></rect>
+            ${barH > 0 ? `<rect x="${x}" y="${barY}" width="${barW}" height="${barH}" rx="4" fill="${fill}"></rect>` : ''}
+            <text x="${x + barW / 2}" y="${H - 5}" text-anchor="middle" font-size="11" font-weight="${isPeak ? '700' : '500'}" fill="${isPeak ? '#0f172a' : '#64748b'}">${MONTHS_LETTER[idx]}</text>
+          </g>
+        `;
+      }).join('');
+      document.getElementById('anual-bar-chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto overflow-visible" role="img" aria-label="Gráfico de gastos por mes">${bars}</svg>`;
+    }
+
+    // =========================================================================
+    // 10. EDIT, DELETE, POPOVERS, MODALS & EXPORT
+    // =========================================================================
+    function openEditModal(id) {
+      const item = state.expenses.find(e => e.id === id);
+      if (!item) return;
+      state.editingId = id;
+      const sel = document.getElementById('edit-category');
+      sel.innerHTML = CATEGORIES.map(c => `<option value="${c.id}">${c.label}</option>`).join('');
+      sel.value = item.category;
+      document.getElementById('edit-amount').value = item.amount;
+      document.getElementById('edit-date').value = item.date;
+      document.getElementById('edit-desc').value = item.description;
+      document.getElementById('edit-note').value = item.note || '';
+      document.getElementById('edit-error').classList.add('hidden');
+      document.getElementById('edit-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('edit-form').addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const idx = state.expenses.findIndex(e => e.id === state.editingId);
+      if (idx === -1) return;
+      const amt = parseFloat(document.getElementById('edit-amount').value);
+      const err = document.getElementById('edit-error');
+      if (isNaN(amt) || amt <= 0) {
+        err.textContent = 'Ingresa un monto válido mayor a 0.';
+        err.classList.remove('hidden');
+        return;
+      }
+      const catId = document.getElementById('edit-category').value;
+      state.expenses[idx] = {
+        ...state.expenses[idx],
+        category: catId,
+        amount: Math.round(amt * 100) / 100,
+        date: document.getElementById('edit-date').value || state.expenses[idx].date,
+        description: document.getElementById('edit-desc').value.trim() || CAT_MAP[catId].label,
+        note: document.getElementById('edit-note').value.trim()
+      };
+      persist();
+      closeModal('edit-modal');
+      renderAll();
+      if (!document.getElementById('day-modal').classList.contains('hidden') && state.activeModalDate) {
+        renderDayModalContent(state.activeModalDate);
+      }
+      showToast('Cambios guardados');
+    });
+
+    function deleteExpense(id) {
+      const idx = state.expenses.findIndex(e => e.id === id);
+      if (idx === -1) return;
+      const [removed] = state.expenses.splice(idx, 1);
+      state.lastDeleted = { item: removed, index: idx };
+      persist();
+      renderAll();
+      if (!document.getElementById('day-modal').classList.contains('hidden') && state.activeModalDate) {
+        renderDayModalContent(state.activeModalDate);
+      }
+      showToast(`Eliminado: ${removed.description}`, 'Deshacer', () => {
+        if (!state.lastDeleted) return;
+        state.expenses.splice(state.lastDeleted.index, 0, state.lastDeleted.item);
+        state.lastDeleted = null;
+        persist();
+        renderAll();
+        if (!document.getElementById('day-modal').classList.contains('hidden') && state.activeModalDate) {
+          renderDayModalContent(state.activeModalDate);
+        }
+        showToast('Gasto restaurado');
+      });
+    }
+
+    function openProfileModal() {
+      document.getElementById('profile-initials-input').value = state.meta.initials || 'JD';
+      document.getElementById('profile-modal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('profile-initials-input').select(), 60);
+    }
+
+    document.getElementById('profile-form').addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const val = document.getElementById('profile-initials-input').value.trim().toUpperCase();
+      state.meta.initials = val ? val.slice(0, 2) : 'JD';
+      persist();
+      closeModal('profile-modal');
+      renderAll();
+      showToast('Iniciales actualizadas');
+    });
+
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    function onModalBackdrop(ev, id) { if (ev.target.id === id) closeModal(id); }
+
+    function togglePopover(id, ev) {
+      ev.stopPropagation();
+      const el = document.getElementById(id);
+      const wasHidden = el.classList.contains('hidden');
+      closeAllPopovers();
+      if (wasHidden) el.classList.remove('hidden');
+    }
+    function closeAllPopovers() {
+      document.querySelectorAll('.header-popover').forEach(el => el.classList.add('hidden'));
+    }
+
+    function toggleCurrency() {
+      state.meta.currency = state.meta.currency === 'S/' ? '$' : 'S/';
+      persist();
+      renderAll();
+      showToast(`Moneda cambiada a ${state.meta.currency}`);
+    }
+
+    function askClearAll() { document.getElementById('confirm-modal').classList.remove('hidden'); }
+    function confirmClearAll() {
+      state.expenses = [];
+      state.meta.isDemo = false;
+      persist();
+      closeModal('confirm-modal');
+      closeModal('day-modal');
+      renderAll();
+      showToast('Todos los gastos fueron eliminados');
+    }
+    function restoreDemoData() {
+      state.expenses = createDemoExpenses();
+      state.meta.isDemo = true;
+      persist();
+      renderAll();
+      showToast('Datos de ejemplo cargados');
+    }
+
+    function exportCSV() {
+      if (state.expenses.length === 0) { showToast('No hay gastos para exportar'); return; }
+      const header = ['Fecha', 'Categoria', 'Descripcion', 'Monto', 'Moneda', 'Nota'];
+      const rows = state.expenses.slice().sort((a, b) => a.date.localeCompare(b.date)).map(e => [
+        e.date,
+        CAT_MAP[e.category]?.label || e.category,
+        `"${String(e.description || '').replace(/"/g, '""')}"`,
+        e.amount.toFixed(2),
+        state.meta.currency,
+        `"${String(e.note || '').replace(/"/g, '""')}"`
+      ].join(','));
+      const blob = new Blob(['\uFEFF' + [header.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `gastowise_${todayISO()}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Archivo CSV descargado');
+    }
+
+    let toastTimer = null;
+    function showToast(message, actionLabel, actionFn) {
+      const toast = document.getElementById('toast');
+      const act = document.getElementById('toast-action');
+      document.getElementById('toast-msg').textContent = message;
+      if (actionLabel && actionFn) {
+        act.textContent = actionLabel;
+        act.classList.remove('hidden');
+        act.onclick = () => { toast.classList.add('hidden'); actionFn(); };
+      } else {
+        act.classList.add('hidden');
+        act.onclick = null;
+      }
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), actionLabel ? 4500 : 2800);
+    }
+
+    document.addEventListener('click', (ev) => {
+      if (!ev.target.closest('.header-popover') && !ev.target.closest('#bell-btn') && !ev.target.closest('#gear-btn')) {
+        closeAllPopovers();
+      }
+    });
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') {
+        ['day-modal', 'edit-modal', 'confirm-modal', 'profile-modal'].forEach(closeModal);
+        closeAllPopovers();
+        hideTooltip();
+      }
+    });
+    window.addEventListener('scroll', hideTooltip, { passive: true });
+
+    // Start on Inicio (mockup 1)
+    renderAll();
+  </script>
+</body>
+</html>
